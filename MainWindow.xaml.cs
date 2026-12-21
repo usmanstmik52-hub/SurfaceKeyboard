@@ -78,6 +78,8 @@ public partial class MainWindow : Window
 
     private readonly bool[] _ptrHeld = new bool[3];
     private PadCursor? _cursor;
+    private AppBar? _appBar;
+    private WindowFitter? _fitter;
 
     // ================= Inisialisasi =================
 
@@ -101,8 +103,16 @@ public partial class MainWindow : Window
             _syncTimer.Start();
             _topTimer.Start();
         };
+        StateChanged += (_, _) =>
+        {
+            // Diminimalkan: kembalikan ruang layar ke aplikasi lain.
+            if (WindowState == WindowState.Minimized) _appBar?.Remove();
+            else PositionAtBottom();
+        };
         Closing += (_, _) =>
         {
+            _fitter?.Dispose();
+            _appBar?.Remove();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             ReleaseEverything();
             if (_foregroundHook != IntPtr.Zero) NativeMethods.UnhookWinEvent(_foregroundHook);
@@ -125,6 +135,9 @@ public partial class MainWindow : Window
         _foregroundHook = NativeMethods.SetWinEventHook(
             NativeMethods.EVENT_SYSTEM_FOREGROUND, NativeMethods.EVENT_SYSTEM_FOREGROUND,
             IntPtr.Zero, _foregroundProc, 0, 0, NativeMethods.WINEVENT_OUTOFCONTEXT);
+
+        _fitter = new WindowFitter(_hwnd);
+        _appBar = new AppBar(_hwnd, () => Dispatcher.BeginInvoke(PositionAtBottom));
 
         _cursor = new PadCursor(_hwnd, PadScreenRect)
         {
@@ -168,6 +181,17 @@ public partial class MainWindow : Window
     private void PositionAtBottom()
     {
         if (WindowState != WindowState.Normal) return;
+
+        // Utama: sisihkan ruang di tepi bawah layar, sehingga jendela lain
+        // yang dimaksimalkan otomatis memakai sisa ruang di atas keyboard.
+        if (_appBar is not null)
+        {
+            double scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
+            int px = (int)Math.Round(SystemParameters.PrimaryScreenHeight * _heightFraction * scale);
+            if (_appBar.DockBottom(px)) return;
+        }
+
+        // Cadangan bila pendaftaran AppBar gagal: tempel di dasar area kerja.
         var wa = SystemParameters.WorkArea;
         double h = Math.Min(wa.Height, SystemParameters.PrimaryScreenHeight * _heightFraction);
         Width = wa.Width;
@@ -705,6 +729,23 @@ public partial class MainWindow : Window
         _numpadGrid.Visibility = _numpadVisible ? Visibility.Visible : Visibility.Collapsed;
         KbCol.Width = new GridLength(_numpadVisible ? 3.3 : 2.6, GridUnitType.Star);
         NumpadBtn.Content = _numpadVisible ? "Numpad: Nyala" : "Numpad: Mati";
+    }
+
+    private void FitBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_fitter is null) return;
+        _fitter.Mode = _fitter.Mode switch
+        {
+            FitMode.Maximize => FitMode.Fit,
+            FitMode.Fit => FitMode.Off,
+            _ => FitMode.Maximize,
+        };
+        FitBtn.Content = _fitter.Mode switch
+        {
+            FitMode.Maximize => "Jendela: Maksimal",
+            FitMode.Fit => "Jendela: Kecilkan",
+            _ => "Jendela: Mati",
+        };
     }
 
     private void ScrollBtn_Click(object sender, RoutedEventArgs e)
