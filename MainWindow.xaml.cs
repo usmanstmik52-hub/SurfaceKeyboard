@@ -56,7 +56,9 @@ public partial class MainWindow : Window
 
     private readonly DispatcherTimer _repeatTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private readonly DispatcherTimer _syncTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
-    private readonly DispatcherTimer _topTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _topTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private NativeMethods.WinEventProc? _foregroundProc; // disimpan agar tidak dibuang GC
+    private IntPtr _foregroundHook;
     private KeyInfo? _heldKey;
     private bool _repeating;
 
@@ -112,6 +114,7 @@ public partial class MainWindow : Window
         {
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             ReleaseEverything();
+            if (_foregroundHook != IntPtr.Zero) NativeMethods.UnhookWinEvent(_foregroundHook);
             _cursor?.Dispose();
         };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -125,6 +128,12 @@ public partial class MainWindow : Window
         int ex = NativeMethods.GetWindowLong(_hwnd, NativeMethods.GWL_EXSTYLE);
         NativeMethods.SetWindowLong(_hwnd, NativeMethods.GWL_EXSTYLE, ex | NativeMethods.WS_EX_NOACTIVATE);
         HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
+
+        // Begitu jendela lain tampil ke depan, langsung naikkan keyboard lagi.
+        _foregroundProc = (_, _, _, _, _, _, _) => Dispatcher.BeginInvoke(KeepOnTop);
+        _foregroundHook = NativeMethods.SetWinEventHook(
+            NativeMethods.EVENT_SYSTEM_FOREGROUND, NativeMethods.EVENT_SYSTEM_FOREGROUND,
+            IntPtr.Zero, _foregroundProc, 0, 0, NativeMethods.WINEVENT_OUTOFCONTEXT);
 
         _cursor = new PadCursor(_hwnd, PadScreenRect)
         {
