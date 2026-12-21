@@ -1,0 +1,122 @@
+<Window x:Class="SurfaceKeyboard.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Surface Keyboard"
+        WindowStyle="None" ResizeMode="NoResize"
+        Topmost="True" ShowActivated="False" ShowInTaskbar="True"
+        Background="#FF1B1C21"
+        Width="1200" Height="450"
+        Stylus.IsPressAndHoldEnabled="False"
+        Stylus.IsFlicksEnabled="False"
+        Stylus.IsTapFeedbackEnabled="False"
+        Stylus.IsTouchFeedbackEnabled="False">
+
+    <Window.Resources>
+        <Style x:Key="KeyStyle" TargetType="Button">
+            <Setter Property="Background" Value="#FF3A3C45"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="Margin" Value="1.5"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False"/>
+            <Setter Property="Stylus.IsFlicksEnabled" Value="False"/>
+            <Setter Property="Stylus.IsTapFeedbackEnabled" Value="False"/>
+            <Setter Property="Stylus.IsTouchFeedbackEnabled" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#FF6C9BFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ToolStyle" TargetType="Button" BasedOn="{StaticResource KeyStyle}">
+            <Setter Property="Background" Value="#FF2A2C34"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="9,4"/>
+            <Setter Property="Margin" Value="2,0"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Toolbar -->
+        <DockPanel Grid.Row="0" Margin="2,0,2,2" LastChildFill="False">
+            <Button x:Name="NumpadBtn" DockPanel.Dock="Left" Style="{StaticResource ToolStyle}"
+                    Content="Numpad: Mati" Click="NumpadBtn_Click"/>
+            <Button x:Name="ScrollBtn" DockPanel.Dock="Left" Style="{StaticResource ToolStyle}"
+                    Content="Scroll: Alami" Click="ScrollBtn_Click"/>
+            <TextBlock DockPanel.Dock="Left" Text="Kursor" Foreground="#99FFFFFF"
+                       FontSize="12" VerticalAlignment="Center" Margin="10,0,4,0"/>
+            <Slider x:Name="SensSlider" DockPanel.Dock="Left" Width="90" Minimum="0.5" Maximum="4"
+                    Value="1.6" VerticalAlignment="Center" Focusable="False" IsMoveToPointEnabled="True"/>
+
+            <Button DockPanel.Dock="Left" Style="{StaticResource ToolStyle}" Content="Vol −" Margin="10,0,2,0" Click="VolDown_Click"/>
+            <Button DockPanel.Dock="Left" Style="{StaticResource ToolStyle}" Content="Vol +" Click="VolUp_Click"/>
+            <Button DockPanel.Dock="Left" Style="{StaticResource ToolStyle}" Content="Mute" Click="VolMute_Click"/>
+            <Button DockPanel.Dock="Left" Style="{StaticResource ToolStyle}" Content="Cerah −" Margin="10,0,2,0" Click="BrightDown_Click"/>
+            <Button DockPanel.Dock="Left" Style="{StaticResource ToolStyle}" Content="Cerah +" Click="BrightUp_Click"/>
+
+            <Button DockPanel.Dock="Right" Style="{StaticResource ToolStyle}" Content="✕" Click="CloseBtn_Click"/>
+            <Button DockPanel.Dock="Right" Style="{StaticResource ToolStyle}" Content="—" Click="MinBtn_Click"/>
+            <Button DockPanel.Dock="Right" Style="{StaticResource ToolStyle}" Content="Tinggi ▼" Click="HeightDown_Click"/>
+            <Button DockPanel.Dock="Right" Style="{StaticResource ToolStyle}" Content="Tinggi ▲" Click="HeightUp_Click"/>
+        </DockPanel>
+
+        <!-- Keyboard + Touchpad -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="KbCol" Width="2.6*"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+
+            <Grid x:Name="KeyboardGrid" Grid.Column="0"/>
+
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="40"/>
+                </Grid.RowDefinitions>
+
+                <Border x:Name="TouchPad" Grid.Row="0" Margin="2"
+                        Background="#FF2A2C33" BorderBrush="#FF4A4D58" BorderThickness="1" CornerRadius="10"
+                        TouchDown="Pad_TouchDown" TouchMove="Pad_TouchMove" TouchUp="Pad_TouchUp"
+                        LostTouchCapture="Pad_LostTouchCapture">
+                    <TextBlock IsHitTestVisible="False" Foreground="#55FFFFFF" FontSize="13"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               TextAlignment="Center" TextWrapping="Wrap" Margin="12"
+                               Text="TOUCHPAD&#x0A;&#x0A;1 jari: gerakkan kursor&#x0A;Ketuk: klik kiri&#x0A;Ketuk 2 jari: klik kanan&#x0A;Geser 2 jari: scroll&#x0A;Ketuk lalu tahan &amp; geser: drag"/>
+                </Border>
+
+                <Grid Grid.Row="1" Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0" Style="{StaticResource KeyStyle}" Content="Klik Kiri" FontSize="14" Tag="L"
+                            PreviewMouseLeftButtonDown="PtrBtn_Down" PreviewMouseLeftButtonUp="PtrBtn_Up"
+                            LostMouseCapture="PtrBtn_Lost"/>
+                    <Button Grid.Column="1" Style="{StaticResource KeyStyle}" Content="Klik Kanan" FontSize="14" Tag="R"
+                            PreviewMouseLeftButtonDown="PtrBtn_Down" PreviewMouseLeftButtonUp="PtrBtn_Up"
+                            LostMouseCapture="PtrBtn_Lost"/>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
