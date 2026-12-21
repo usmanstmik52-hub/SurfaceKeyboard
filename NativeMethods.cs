@@ -174,6 +174,9 @@ internal static class NativeMethods
     public static extern short GetKeyState(int nVirtKey);
 
     [DllImport("user32.dll")]
+    public static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
     public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
     [DllImport("user32.dll")]

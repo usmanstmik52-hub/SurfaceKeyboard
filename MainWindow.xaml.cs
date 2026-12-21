@@ -559,6 +559,8 @@ public partial class MainWindow : Window
         double dx = cur.X - prev.X;
         double dy = cur.Y - prev.Y;
         _touches[id] = cur;
+        _cursor?.MarkUse();
+        ReleaseStrayButtons();
 
         // Abaikan getaran kecil di awal sentuhan agar ketukan tidak menggeser kursor.
         if (!_moved)
@@ -600,6 +602,14 @@ public partial class MainWindow : Window
 
         _maxTouches = 0;
         AfterTouch(() => { });
+    }
+
+    // Pengaman: kalau ada klik yang "bocor" padahal tombol klik tidak ditekan,
+    // lepaskan dulu supaya kursor tidak memblok atau menyeret.
+    private void ReleaseStrayButtons()
+    {
+        if (!_ptrHeld[(int)PointerButton.Left] && NativeMethods.GetAsyncKeyState(0x01) < 0)
+            InputSender.MouseButton(PointerButton.Left, false);
     }
 
     private void MoveCursor(double dx, double dy)
