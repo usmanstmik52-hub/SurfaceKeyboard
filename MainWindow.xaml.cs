@@ -42,8 +42,6 @@ public partial class MainWindow : Window
     private static readonly Brush OnceBrush = Hex("#FF5B8DEF");     // modifier aktif sekali
     private static readonly Brush LockedBrush = Hex("#FFE0952B");   // modifier terkunci / toggle ON
 
-    private static readonly Brush PadBorderBrush = Hex("#FF4A4D58");
-
     // ================= State =================
 
     private static readonly ushort[] ModifierVks =
@@ -73,15 +71,9 @@ public partial class MainWindow : Window
     // Touchpad
     private readonly Dictionary<int, Point> _touches = new();
     private int _maxTouches;
-    private double _gestureTravel;
-    private DateTime _gestureStart;
-    private DateTime _lastTapUp = DateTime.MinValue;
-    private Point _lastTapPos, _startPos;
-    private bool _moved;          // jari sudah benar-benar bergeser (bukan sekadar ketukan)
-    private bool _dragging;
-    // Drag hanya aktif bila: ketuk, lalu sentuh lagi dan TAHAN DIAM sebentar.
-    private readonly DispatcherTimer _dragHold = new() { Interval = TimeSpan.FromMilliseconds(220) };
-    private const double TapSlop = 7; // DIP
+    private Point _startPos;
+    private bool _moved;          // jari sudah benar-benar bergeser
+    private const double MoveSlop = 2; // DIP, peredam getaran awal
     private double _remX, _remY, _scrollX, _scrollY;
 
     private readonly bool[] _ptrHeld = new bool[3];
@@ -98,7 +90,6 @@ public partial class MainWindow : Window
         BuildKeyboard();
 
         _repeatTimer.Tick += RepeatTimer_Tick;
-        _dragHold.Tick += (_, _) => StartDrag();
         _syncTimer.Tick += (_, _) => RefreshVisuals();
         _topTimer.Tick += (_, _) => KeepOnTop();
 
@@ -497,8 +488,6 @@ public partial class MainWindow : Window
             InputSender.KeyUp(vk);
             _mods[vk] = ModState.Off;
         }
-        _dragHold.Stop();
-        if (_dragging) { InputSender.MouseButton(PointerButton.Left, false); _dragging = false; }
         for (int i = 0; i < _ptrHeld.Length; i++)
         {
             if (!_ptrHeld[i]) continue;
@@ -548,22 +537,12 @@ public partial class MainWindow : Window
 
         if (_touches.Count == 0)
         {
-            _gestureStart = DateTime.UtcNow;
-            _gestureTravel = 0;
             _maxTouches = 0;
             _remX = _remY = _scrollX = _scrollY = 0;
             _startPos = p;
             _moved = false;
             _cursor?.Begin();
 
-            // Kandidat drag: sentuhan ini segera setelah ketukan, di tempat yang berdekatan.
-            if ((DateTime.UtcNow - _lastTapUp).TotalMilliseconds < 250 && (p - _lastTapPos).Length < 40)
-                _dragHold.Start();
-            _lastTapUp = DateTime.MinValue;
-        }
-        else
-        {
-            _dragHold.Stop(); // jari kedua = scroll, bukan drag
         }
 
         _touches[e.TouchDevice.Id] = p;
@@ -580,18 +559,16 @@ public partial class MainWindow : Window
         double dx = cur.X - prev.X;
         double dy = cur.Y - prev.Y;
         _touches[id] = cur;
-        _gestureTravel += Math.Abs(dx) + Math.Abs(dy);
 
         // Abaikan getaran kecil di awal sentuhan agar ketukan tidak menggeser kursor.
         if (!_moved)
         {
-            if (_maxTouches < 2 && (cur - _startPos).Length < TapSlop && !_dragging)
+            if (_maxTouches < 2 && (cur - _startPos).Length < MoveSlop)
             {
                 e.Handled = true;
                 return;
             }
             _moved = true;
-            _dragHold.Stop(); // bergeser sebelum waktunya = gerak biasa, bukan drag
         }
 
         if (_maxTouches >= 2)
@@ -615,61 +592,14 @@ public partial class MainWindow : Window
 
     private void Pad_LostTouchCapture(object? sender, TouchEventArgs e) => EndTouch(e.TouchDevice.Id);
 
+    // Touchpad hanya untuk gerak & scroll; klik lewat tombol di bawahnya.
     private void EndTouch(int id)
     {
         if (!_touches.Remove(id)) return;
         if (_touches.Count > 0) return;
 
-        double elapsed = (DateTime.UtcNow - _gestureStart).TotalMilliseconds;
-        _dragHold.Stop();
-
-        if (_dragging)
-        {
-            _dragging = false;
-            TouchPad.BorderBrush = PadBorderBrush;
-            AfterTouch(() =>
-            {
-                InputSender.MouseButton(PointerButton.Left, false);
-                ReleaseOneShotModifiers();
-            });
-        }
-        else if (elapsed < 250 && (_maxTouches == 1 ? !_moved : _gestureTravel < 30))
-        {
-            if (_maxTouches is >= 1 and <= 3)
-            {
-                var button = _maxTouches switch
-                {
-                    1 => PointerButton.Left,
-                    2 => PointerButton.Right,
-                    _ => PointerButton.Middle,
-                };
-                if (button == PointerButton.Left)
-                {
-                    _lastTapUp = DateTime.UtcNow;
-                    _lastTapPos = _startPos;
-                }
-                AfterTouch(() =>
-                {
-                    InputSender.Click(button);
-                    ReleaseOneShotModifiers();
-                });
-            }
-        }
-        else
-        {
-            AfterTouch(() => { });
-        }
         _maxTouches = 0;
-    }
-
-    private void StartDrag()
-    {
-        _dragHold.Stop();
-        if (_dragging || _moved || _touches.Count != 1) return;
-        _dragging = true;
-        TouchPad.BorderBrush = OnceBrush; // tanda visual: mode drag aktif
-        _cursor?.Restore();
-        InputSender.MouseButton(PointerButton.Left, true);
+        AfterTouch(() => { });
     }
 
     private void MoveCursor(double dx, double dy)

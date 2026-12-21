@@ -101,7 +101,7 @@
                     <TextBlock IsHitTestVisible="False" Foreground="#55FFFFFF" FontSize="13"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                TextAlignment="Center" TextWrapping="Wrap" Margin="12"
-                               Text="TOUCHPAD&#x0A;&#x0A;1 jari: gerakkan kursor&#x0A;Ketuk: klik kiri&#x0A;Ketuk 2 jari: klik kanan&#x0A;Geser 2 jari: scroll&#x0A;Ketuk, tahan diam sebentar, lalu geser: drag"/>
+                               Text="TOUCHPAD&#x0A;&#x0A;1 jari: gerakkan kursor&#x0A;Geser 2 jari: scroll&#x0A;Klik &amp; drag: pakai tombol di bawah"/>
                 </Border>
 
                 <Grid Grid.Row="1" Margin="0,2,0,0">
