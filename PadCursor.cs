@@ -17,6 +17,8 @@ internal sealed class PadCursor : IDisposable
     private readonly LowLevelMouseProc _proc;
     private readonly DispatcherTimer _track = new() { Interval = TimeSpan.FromMilliseconds(30) };
     private IntPtr _hook;
+    private readonly CursorOverlay _overlay = new();
+    private bool _touchDown, _swallow;
     private int _x, _y;
 
     /// <summary>True selama ada jari di touchpad / tombol klik.</summary>
@@ -39,6 +41,7 @@ internal sealed class PadCursor : IDisposable
     // (misalnya digerakkan mouse fisik atau trackpad Type Cover).
     private void Track()
     {
+        if (!IsTouching()) _overlay.HideWhenIdle();
         if (IsTouching() || !GetCursorPos(out var p) || !GetWindowRect(_window, out var r)) return;
         if (p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom) return;
         _x = p.X;
@@ -51,11 +54,34 @@ internal sealed class PadCursor : IDisposable
         {
             var m = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
             bool fromTouch = ((ulong)m.dwExtraInfo & 0xFFFFFF00UL) == 0xFF515700UL;
-            if (fromTouch && _padArea().Contains(new Point(m.pt.X, m.pt.Y)))
+            if (fromTouch && ShouldBlock((int)wParam, _padArea().Contains(new Point(m.pt.X, m.pt.Y))))
                 return (IntPtr)1; // jangan biarkan kursor lompat ke jari
         }
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
+
+    // Sentuhan yang BERAWAL di touchpad diblokir sampai jari diangkat, walaupun
+    // jarinya keluar area. Tanpa ini Windows menganggapnya "klik kiri sambil geser"
+    // di layar, sehingga memblok teks atau menyeret file.
+    private bool ShouldBlock(int msg, bool inside)
+    {
+        if (msg is WM_LBUTTONDOWN or WM_RBUTTONDOWN)
+        {
+            _touchDown = true;
+            _swallow = inside;
+            return inside;
+        }
+        if (msg is WM_LBUTTONUP or WM_RBUTTONUP)
+        {
+            bool block = _touchDown ? _swallow : inside;
+            _touchDown = _swallow = false;
+            return block;
+        }
+        return _touchDown ? _swallow : inside;
+    }
+
+    /// <summary>Mulai menampilkan kursor bayangan yang stabil (anti kedip).</summary>
+    public void Begin() => _overlay.Show(_x, _y);
 
     public void Move(int dx, int dy)
     {
@@ -67,11 +93,16 @@ internal sealed class PadCursor : IDisposable
     }
 
     /// <summary>Letakkan (dan tampilkan) kursor di posisi tersimpan.</summary>
-    public void Restore() => InputSender.MouseMoveTo(_x, _y);
+    public void Restore()
+    {
+        _overlay.Follow(_x, _y);
+        InputSender.MouseMoveTo(_x, _y);
+    }
 
     public void Dispose()
     {
         _track.Stop();
+        _overlay.Close();
         if (_hook != IntPtr.Zero) UnhookWindowsHookEx(_hook);
         _hook = IntPtr.Zero;
     }
