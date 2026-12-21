@@ -61,6 +61,8 @@
                     Content="Numpad: Mati" Click="NumpadBtn_Click"/>
             <Button x:Name="ScrollBtn" DockPanel.Dock="Left" Style="{StaticResource ToolStyle}"
                     Content="Scroll: Alami" Click="ScrollBtn_Click"/>
+            <Button x:Name="FitBtn" DockPanel.Dock="Left" Style="{StaticResource ToolStyle}"
+                    Content="Jendela: Maksimal" Click="FitBtn_Click"/>
             <TextBlock DockPanel.Dock="Left" Text="Kursor" Foreground="#99FFFFFF"
                        FontSize="12" VerticalAlignment="Center" Margin="10,0,4,0"/>
             <Slider x:Name="SensSlider" DockPanel.Dock="Left" Width="90" Minimum="0.5" Maximum="4"
