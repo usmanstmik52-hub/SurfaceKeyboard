@@ -54,7 +54,15 @@ internal static class InputSender
 
     // ---------- Mouse ----------
 
-    public static void MouseMove(int dx, int dy) => SendMouse(dx, dy, 0, MOUSEEVENTF_MOVE);
+    /// <summary>Pindahkan kursor ke koordinat layar (piksel).</summary>
+    public static void MouseMoveTo(int x, int y)
+    {
+        int left = GetSystemMetrics(SM_XVIRTUALSCREEN), top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        int w = GetSystemMetrics(SM_CXVIRTUALSCREEN), h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+        int ax = (int)Math.Ceiling((x - left) * 65536.0 / w);
+        int ay = (int)Math.Ceiling((y - top) * 65536.0 / h);
+        SendMouse(ax, ay, 0, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK);
+    }
 
     public static void MouseButton(PointerButton button, bool down)
     {

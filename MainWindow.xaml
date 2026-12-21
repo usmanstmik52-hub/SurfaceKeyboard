@@ -88,7 +88,7 @@
 
             <Grid x:Name="KeyboardGrid" Grid.Column="0"/>
 
-            <Grid Grid.Column="2">
+            <Grid x:Name="PadArea" Grid.Column="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="40"/>
@@ -111,10 +111,14 @@
                     </Grid.ColumnDefinitions>
                     <Button Grid.Column="0" Style="{StaticResource KeyStyle}" Content="Klik Kiri" FontSize="14" Tag="L"
                             PreviewMouseLeftButtonDown="PtrBtn_Down" PreviewMouseLeftButtonUp="PtrBtn_Up"
-                            LostMouseCapture="PtrBtn_Lost"/>
+                            LostMouseCapture="PtrBtn_Lost"
+                            TouchDown="PtrBtn_TouchDown" TouchUp="PtrBtn_TouchUp"
+                            LostTouchCapture="PtrBtn_TouchLost"/>
                     <Button Grid.Column="1" Style="{StaticResource KeyStyle}" Content="Klik Kanan" FontSize="14" Tag="R"
                             PreviewMouseLeftButtonDown="PtrBtn_Down" PreviewMouseLeftButtonUp="PtrBtn_Up"
-                            LostMouseCapture="PtrBtn_Lost"/>
+                            LostMouseCapture="PtrBtn_Lost"
+                            TouchDown="PtrBtn_TouchDown" TouchUp="PtrBtn_TouchUp"
+                            LostTouchCapture="PtrBtn_TouchLost"/>
                 </Grid>
             </Grid>
         </Grid>

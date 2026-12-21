@@ -76,6 +76,7 @@ public partial class MainWindow : Window
     private double _remX, _remY, _scrollX, _scrollY;
 
     private readonly bool[] _ptrHeld = new bool[3];
+    private PadCursor? _cursor;
 
     // ================= Inisialisasi =================
 
@@ -103,6 +104,7 @@ public partial class MainWindow : Window
         {
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             ReleaseEverything();
+            _cursor?.Dispose();
         };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
     }
@@ -115,6 +117,31 @@ public partial class MainWindow : Window
         int ex = NativeMethods.GetWindowLong(_hwnd, NativeMethods.GWL_EXSTYLE);
         NativeMethods.SetWindowLong(_hwnd, NativeMethods.GWL_EXSTYLE, ex | NativeMethods.WS_EX_NOACTIVATE);
         HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
+
+        _cursor = new PadCursor(_hwnd, PadScreenRect)
+        {
+            IsTouching = () => _touches.Count > 0 || _ptrHeld[0] || _ptrHeld[1],
+        };
+    }
+
+    private Rect PadScreenRect()
+    {
+        if (!PadArea.IsVisible || PresentationSource.FromVisual(PadArea) is null) return Rect.Empty;
+        return new Rect(PadArea.PointToScreen(new Point(0, 0)),
+                        PadArea.PointToScreen(new Point(PadArea.ActualWidth, PadArea.ActualHeight)));
+    }
+
+    // Jalankan sesudah Windows selesai memproses sentuhan.
+    private void AfterTouch(Action action)
+    {
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+        t.Tick += (_, _) =>
+        {
+            t.Stop();
+            _cursor?.Restore();
+            action();
+        };
+        t.Start();
     }
 
     private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -512,6 +539,7 @@ public partial class MainWindow : Window
             if ((DateTime.UtcNow - _lastTapUp).TotalMilliseconds < 300)
             {
                 _dragging = true;
+                _cursor?.Restore();
                 InputSender.MouseButton(PointerButton.Left, true);
             }
             _lastTapUp = DateTime.MinValue;
@@ -564,27 +592,33 @@ public partial class MainWindow : Window
         if (_dragging)
         {
             _dragging = false;
-            InputSender.MouseButton(PointerButton.Left, false);
-            ReleaseOneShotModifiers();
+            AfterTouch(() =>
+            {
+                InputSender.MouseButton(PointerButton.Left, false);
+                ReleaseOneShotModifiers();
+            });
         }
         else if (elapsed < 250 && _gestureTravel < 15)
         {
-            switch (_maxTouches)
+            if (_maxTouches is >= 1 and <= 3)
             {
-                case 1:
-                    InputSender.Click(PointerButton.Left);
-                    _lastTapUp = DateTime.UtcNow;
+                var button = _maxTouches switch
+                {
+                    1 => PointerButton.Left,
+                    2 => PointerButton.Right,
+                    _ => PointerButton.Middle,
+                };
+                if (button == PointerButton.Left) _lastTapUp = DateTime.UtcNow;
+                AfterTouch(() =>
+                {
+                    InputSender.Click(button);
                     ReleaseOneShotModifiers();
-                    break;
-                case 2:
-                    InputSender.Click(PointerButton.Right);
-                    ReleaseOneShotModifiers();
-                    break;
-                case 3:
-                    InputSender.Click(PointerButton.Middle);
-                    ReleaseOneShotModifiers();
-                    break;
+                });
             }
+        }
+        else
+        {
+            AfterTouch(() => { });
         }
         _maxTouches = 0;
     }
@@ -602,7 +636,7 @@ public partial class MainWindow : Window
         _remX = mx - ix;
         _remY = my - iy;
 
-        if (ix != 0 || iy != 0) InputSender.MouseMove(ix, iy);
+        if (ix != 0 || iy != 0) _cursor?.Move(ix, iy);
     }
 
     private void ScrollBy(double dx, double dy)
@@ -613,6 +647,7 @@ public partial class MainWindow : Window
 
         _scrollY += dy * dirY * k;
         _scrollX += dx * dirX * k;
+        _cursor?.Restore(); // scroll mengenai jendela di bawah kursor
 
         int wy = (int)_scrollY;
         if (wy != 0) { InputSender.Wheel(wy); _scrollY -= wy; }
@@ -626,11 +661,32 @@ public partial class MainWindow : Window
     private static PointerButton PtrFrom(object sender) =>
         (string)((Button)sender).Tag == "R" ? PointerButton.Right : PointerButton.Left;
 
+    private void PtrBtn_TouchDown(object? sender, TouchEventArgs e)
+    {
+        ((Button)sender!).CaptureTouch(e.TouchDevice);
+        PressPtr(PtrFrom(sender!));
+        e.Handled = true;
+    }
+
+    private void PtrBtn_TouchUp(object? sender, TouchEventArgs e)
+    {
+        ReleasePtr(PtrFrom(sender!));
+        ((Button)sender!).ReleaseTouchCapture(e.TouchDevice);
+        e.Handled = true;
+    }
+
+    private void PtrBtn_TouchLost(object? sender, TouchEventArgs e) => ReleasePtr(PtrFrom(sender!));
+
     private void PtrBtn_Down(object sender, MouseButtonEventArgs e)
     {
-        var b = PtrFrom(sender);
+        if (e.StylusDevice is null) PressPtr(PtrFrom(sender)); // mouse fisik
+    }
+
+    private void PressPtr(PointerButton b)
+    {
         if (_ptrHeld[(int)b]) return;
         _ptrHeld[(int)b] = true;
+        _cursor?.Restore();
         InputSender.MouseButton(b, true);
     }
 
@@ -642,8 +698,11 @@ public partial class MainWindow : Window
     {
         if (!_ptrHeld[(int)b]) return;
         _ptrHeld[(int)b] = false;
-        InputSender.MouseButton(b, false);
-        ReleaseOneShotModifiers();
+        AfterTouch(() =>
+        {
+            InputSender.MouseButton(b, false);
+            ReleaseOneShotModifiers();
+        });
     }
 
     // ================= Toolbar =================
