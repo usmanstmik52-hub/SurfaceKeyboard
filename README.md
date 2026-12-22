@@ -16,9 +16,9 @@ Dibuat untuk Surface Pro 7 yang touchscreen bagian atasnya mati: aplikasi menemp
 - Tidak mencuri fokus dari aplikasi yang sedang aktif.
 - Touchpad:
   - 1 jari geser = gerakkan kursor
-  - ketuk = klik kiri, ketuk 2 jari = klik kanan, ketuk 3 jari = klik tengah
-  - geser 2 jari = scroll (vertikal & horizontal)
-  - ketuk lalu langsung tahan & geser = drag; ketuk dua kali cepat = klik ganda
+  - geser 1 jari = gerakkan kursor
+  - geser 2 jari = scroll (vertikal & horizontal); arah diatur lewat tombol "Scroll: Alami/Klasik"
+  - ketuk dua kali cepat = pilih (satu klik kiri) pada item di bawah kursor; ketukan tunggal diabaikan
   - tombol Klik Kiri / Klik Kanan di bawah touchpad (bisa ditahan untuk drag)
 
 ## Build lokal

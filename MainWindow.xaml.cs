@@ -76,6 +76,13 @@ public partial class MainWindow : Window
     private const double MoveSlop = 2; // DIP, peredam getaran awal
     private double _remX, _remY, _scrollX, _scrollY;
 
+    // Ketuk dua kali = pilih (satu klik kiri). Ketukan tunggal sengaja diabaikan
+    // supaya sentuhan tak sengaja tidak memilih atau menyeret apa pun.
+    private long _touchStartTick, _lastTapTick;
+    private Point _lastTapPos;
+    private const long TapMaxMs = 250, DoubleTapGapMs = 400;
+    private const double DoubleTapRadius = 40; // DIP
+
     private readonly bool[] _ptrHeld = new bool[3];
     private PadCursor? _cursor;
     private AppBar? _appBar;
@@ -565,6 +572,7 @@ public partial class MainWindow : Window
             _remX = _remY = _scrollX = _scrollY = 0;
             _startPos = p;
             _moved = false;
+            _touchStartTick = Environment.TickCount64;
             _cursor?.Begin();
 
         }
@@ -618,14 +626,30 @@ public partial class MainWindow : Window
 
     private void Pad_LostTouchCapture(object? sender, TouchEventArgs e) => EndTouch(e.TouchDevice.Id);
 
-    // Touchpad hanya untuk gerak & scroll; klik lewat tombol di bawahnya.
+    // Gerak, scroll 2 jari, dan ketuk dua kali (pilih); klik biasa lewat tombol di bawah touchpad.
     private void EndTouch(int id)
     {
         if (!_touches.Remove(id)) return;
         if (_touches.Count > 0) return;
 
+        long now = Environment.TickCount64;
+        bool isTap = _maxTouches == 1 && !_moved && now - _touchStartTick <= TapMaxMs;
+        bool isDoubleTap = false;
+        if (isTap)
+        {
+            isDoubleTap = now - _lastTapTick <= DoubleTapGapMs &&
+                          (_startPos - _lastTapPos).Length <= DoubleTapRadius;
+            _lastTapTick = isDoubleTap ? 0 : now; // ketukan ke-3 mulai hitungan baru
+            _lastTapPos = _startPos;
+        }
+        else
+        {
+            _lastTapTick = 0; // geser atau scroll membatalkan hitungan ketuk
+        }
+
         _maxTouches = 0;
-        AfterTouch(() => { });
+        if (isDoubleTap) AfterTouch(() => InputSender.Click(PointerButton.Left));
+        else AfterTouch(() => { });
     }
 
     // Pengaman: kalau ada klik yang "bocor" padahal tombol klik tidak ditekan,

@@ -1,7 +1,7 @@
 [Setup]
 AppId={{6F1C2B7A-3D4E-4B8A-9C51-2A7E8D9F0B13}
 AppName=Surface Keyboard
-AppVersion=1.3.0
+AppVersion=1.4.0
 DefaultDirName={autopf}\Surface Keyboard
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
