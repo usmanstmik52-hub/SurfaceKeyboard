@@ -19,6 +19,7 @@ Dibuat untuk Surface Pro 7 yang touchscreen bagian atasnya mati: aplikasi menemp
   - geser 1 jari = gerakkan kursor
   - geser 2 jari = scroll (vertikal & horizontal); arah diatur lewat tombol "Scroll: Alami/Klasik"
   - ketuk dua kali cepat = pilih (satu klik kiri) pada item di bawah kursor; ketukan tunggal diabaikan
+  - ketuk dua kali, ketukan kedua **ditahan lalu digeser** = blok teks (mis. di Word) atau seret file
   - tombol Klik Kiri / Klik Kanan di bawah touchpad (bisa ditahan untuk drag)
 
 ## Build lokal

@@ -76,12 +76,15 @@ public partial class MainWindow : Window
     private const double MoveSlop = 2; // DIP, peredam getaran awal
     private double _remX, _remY, _scrollX, _scrollY;
 
-    // Ketuk dua kali = pilih (satu klik kiri). Ketukan tunggal sengaja diabaikan
-    // supaya sentuhan tak sengaja tidak memilih atau menyeret apa pun.
+    // Ketuk dua kali = pilih (satu klik kiri). Ketukan kedua ditahan lalu digeser = blok / seret.
+    // Ketukan tunggal sengaja diabaikan supaya sentuhan tak sengaja tidak memilih apa pun.
     private long _touchStartTick, _lastTapTick;
     private Point _lastTapPos;
-    private const long TapMaxMs = 250, DoubleTapGapMs = 400;
-    private const double DoubleTapRadius = 40; // DIP
+    private bool _tapMoved;      // jari bergeser lebih dari batas ketukan
+    private bool _padDragging;   // tombol kiri sedang ditahan oleh ketuk-dua-kali-tahan
+    private const long TapMaxMs = 350, DoubleTapGapMs = 500;
+    private const double TapSlop = 14;          // DIP, jari wajar sedikit goyang saat mengetuk
+    private const double DoubleTapRadius = 70;  // DIP
 
     private readonly bool[] _ptrHeld = new bool[3];
     private PadCursor? _cursor;
@@ -508,6 +511,11 @@ public partial class MainWindow : Window
 
     private void ReleaseEverything()
     {
+        if (_padDragging)
+        {
+            _padDragging = false;
+            InputSender.MouseButton(PointerButton.Left, false);
+        }
         if (_heldKey is not null)
         {
             InputSender.KeyUp(_heldKey.Vk, _heldKey.Extended);
@@ -572,8 +580,21 @@ public partial class MainWindow : Window
             _remX = _remY = _scrollX = _scrollY = 0;
             _startPos = p;
             _moved = false;
+            _tapMoved = false;
             _touchStartTick = Environment.TickCount64;
             _cursor?.Begin();
+
+            // Ketukan kedua menyusul ketukan pertama: tekan tombol kiri sekarang.
+            // Diangkat cepat = satu klik (pilih); ditahan & digeser = blok / seret.
+            if (_lastTapTick != 0 &&
+                _touchStartTick - _lastTapTick <= DoubleTapGapMs &&
+                (p - _lastTapPos).Length <= DoubleTapRadius)
+            {
+                _lastTapTick = 0;
+                _cursor?.Restore();
+                InputSender.MouseButton(PointerButton.Left, true);
+                _padDragging = true;
+            }
 
         }
 
@@ -593,6 +614,7 @@ public partial class MainWindow : Window
         _touches[id] = cur;
         _cursor?.MarkUse();
         ReleaseStrayButtons();
+        if ((cur - _startPos).Length > TapSlop) _tapMoved = true;
 
         // Abaikan getaran kecil di awal sentuhan agar ketukan tidak menggeser kursor.
         if (!_moved)
@@ -633,30 +655,32 @@ public partial class MainWindow : Window
         if (_touches.Count > 0) return;
 
         long now = Environment.TickCount64;
-        bool isTap = _maxTouches == 1 && !_moved && now - _touchStartTick <= TapMaxMs;
-        bool isDoubleTap = false;
-        if (isTap)
+        if (_padDragging)
         {
-            isDoubleTap = now - _lastTapTick <= DoubleTapGapMs &&
-                          (_startPos - _lastTapPos).Length <= DoubleTapRadius;
-            _lastTapTick = isDoubleTap ? 0 : now; // ketukan ke-3 mulai hitungan baru
+            // Akhir klik / blok: lepas tombol kiri.
+            _padDragging = false;
+            InputSender.MouseButton(PointerButton.Left, false);
+            _lastTapTick = 0;
+        }
+        else if (_maxTouches == 1 && !_tapMoved && now - _touchStartTick <= TapMaxMs)
+        {
+            _lastTapTick = now;       // ketukan pertama: tunggu ketukan kedua
             _lastTapPos = _startPos;
         }
         else
         {
-            _lastTapTick = 0; // geser atau scroll membatalkan hitungan ketuk
+            _lastTapTick = 0;         // geser atau scroll membatalkan hitungan ketuk
         }
 
         _maxTouches = 0;
-        if (isDoubleTap) AfterTouch(() => InputSender.Click(PointerButton.Left));
-        else AfterTouch(() => { });
+        AfterTouch(() => { });
     }
 
     // Pengaman: kalau ada klik yang "bocor" padahal tombol klik tidak ditekan,
     // lepaskan dulu supaya kursor tidak memblok atau menyeret.
     private void ReleaseStrayButtons()
     {
-        if (!_ptrHeld[(int)PointerButton.Left] && NativeMethods.GetAsyncKeyState(0x01) < 0)
+        if (!_ptrHeld[(int)PointerButton.Left] && !_padDragging && NativeMethods.GetAsyncKeyState(0x01) < 0)
             InputSender.MouseButton(PointerButton.Left, false);
     }
 
